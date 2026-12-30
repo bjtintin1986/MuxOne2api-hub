@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCNet 网关看板</title>
+<style>
+:root{
+  --bg:#f8fafc; --panel:#ffffff; --panel2:#f1f5f9; --panel3:#e2e8f0;
+  --line:#e2e8f0; --line-hover:#cbd5e1;
+  --fg:#0f172a; --dim:#64748b; --dim-light:#94a3b8;
+  --accent:#2563eb; --accent-hover:#1d4ed8; --accent-soft:rgba(37,99,235,.08);
+  --accent2:#16a34a; --accent2-soft:rgba(22,163,74,.1);
+  --warn:#d97706; --warn-soft:rgba(217,119,6,.1);
+  --bad:#dc2626; --bad-soft:rgba(220,38,38,.08);
+  --shadow-sm:0 1px 2px 0 rgba(15,23,42,.05);
+  --shadow:0 1px 3px 0 rgba(15,23,42,.06),0 1px 2px -1px rgba(15,23,42,.04);
+  --shadow-md:0 4px 6px -2px rgba(15,23,42,.06),0 2px 4px -2px rgba(15,23,42,.04);
+  --header-bg:rgba(255,255,255,.94); --page-pad:clamp(14px,1.4vw,28px);
+}
+[data-theme="dark"]{
+  --bg:#0b0f19; --panel:#111827; --panel2:#1e293b; --panel3:#334155;
+  --line:#1f293d; --line-hover:#334155; --fg:#f1f5f9; --dim:#94a3b8; --dim-light:#64748b;
+  --accent:#3b82f6; --accent-hover:#60a5fa; --accent-soft:rgba(59,130,246,.15);
+  --accent2:#22c55e; --accent2-soft:rgba(34,197,94,.15); --warn:#f59e0b;
+  --bad:#f87171; --header-bg:rgba(11,15,25,.92);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+body>header{padding:16px var(--page-pad);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;position:sticky;top:0;background:var(--header-bg);backdrop-filter:blur(10px);z-index:10;box-shadow:var(--shadow-sm)}
+.header-left{display:flex;align-items:center;gap:18px;flex-wrap:wrap;min-width:0}
+h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent2);margin-right:7px;vertical-align:middle;box-shadow:0 0 0 2px rgba(22,163,74,.2)}
+.main-nav{display:inline-flex;gap:4px;background:var(--panel2);padding:4px;border-radius:10px;border:1px solid var(--line);flex-wrap:wrap}
+.main-nav-btn{background:transparent;border:1px solid transparent;color:var(--dim);padding:6px 14px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;box-shadow:none}
+.main-nav-btn:hover{color:var(--fg);background:#fff;border-color:transparent}
+.main-nav-btn.active{background:#fff;color:var(--fg);border-color:var(--line);box-shadow:var(--shadow-sm);font-weight:600}
+.header-right{display:flex;gap:12px;align-items:center}
+.meta{color:var(--dim);font-size:12px;text-align:right;line-height:1.6}
+.meta b{color:var(--fg);font-weight:600}
+main{padding:20px var(--page-pad) 60px;max-width:1500px;margin:0 auto}
+.page{display:none}.page.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;box-shadow:var(--shadow);min-width:0}
+.card .k{color:var(--dim);font-size:12px;margin-bottom:6px;font-weight:500}
+.card .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{color:var(--dim);font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.accent .v{color:var(--accent)} .card.accent2 .v{color:var(--accent2)} .card.warn .v{color:var(--warn)} .card.err .v{color:var(--bad)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:20px;box-shadow:var(--shadow)}
+section h2{margin:0 0 14px;font-size:13px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+section h2 em{color:var(--fg);font-style:normal;text-transform:none;letter-spacing:0;margin-left:6px;font-weight:600}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.toolbar.no-margin{margin-bottom:0}
+button{cursor:pointer;font:inherit;font-size:12px;font-weight:500;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;box-shadow:var(--shadow-sm);transition:all .15s ease}
+button:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sec{background:#fff;border-color:var(--line);color:var(--fg)}
+button.sec:hover{background:var(--panel2);border-color:var(--line-hover)}
+button.danger{border-color:rgba(220,38,38,.3);background:rgba(220,38,38,.06);color:var(--bad)}
+button.danger:hover{background:var(--bad);color:#fff}
+button.mini{padding:4px 10px;font-size:11px}
+.table-wrap{overflow-x:auto;width:100%;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--dim);font-weight:600;font-size:12px;white-space:nowrap;background:var(--panel2)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(241,245,249,.6)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.muted,.sub{color:var(--dim);font-size:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);white-space:nowrap;font-weight:600}
+.badge.ok{color:#15803d;background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.32)}
+.badge.s{color:#1d4ed8;background:rgba(37,99,235,.1);border-color:rgba(37,99,235,.25)}
+.badge.warn{color:#b45309;background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.35)}
+.badge.bad{color:#b91c1c;background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.35)}
+.badge.off{color:#64748b;background:#e2e8f0;border-color:#cbd5e1}
+.empty{color:var(--dim);text-align:center;padding:28px 0;font-size:13px}
+input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--fg);font:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);background:#fff}
+textarea{min-height:90px;resize:vertical}
+label{display:block;color:var(--dim);font-size:12px;margin:10px 0 5px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:650px){.formgrid{grid-template-columns:1fr}}
+pre{background:#0f172a;color:#dbeafe;border-radius:10px;padding:12px;white-space:pre-wrap;word-break:break-word;font-size:12px;margin:0;max-height:260px;overflow:auto}
+pre.out{background:var(--panel2);color:var(--fg);border:1px solid var(--line)}
+.toast{position:fixed;right:20px;bottom:20px;background:#0f172a;color:#fff;border-radius:10px;padding:10px 15px;display:none;z-index:20;max-width:420px;box-shadow:var(--shadow-md)}
+.toast.err{background:#991b1b}
+.quick{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+@media(max-width:900px){.quick{grid-template-columns:1fr}}
+.rowgap{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.stats-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.stats-layout{grid-template-columns:1fr}.stats-nav{display:none}}
+.stats-nav{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);position:sticky;top:88px}
+.stats-nav-title{font-size:12px;color:var(--dim);padding:6px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:8px;font-weight:600}
+.stats-nav button{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--dim);box-shadow:none;padding:8px 10px;border-radius:8px;font-weight:500}
+.stats-nav button:hover{background:var(--panel2);color:var(--fg);border-color:transparent}
+.stats-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.stats-title{font-size:20px;font-weight:700}
+.range-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.range-btn{background:var(--panel2);border:1px solid var(--line);color:var(--dim);padding:5px 12px;border-radius:8px;box-shadow:none}
+.range-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.kpi-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+@media(max-width:800px){.kpi-cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.kpi-cards{grid-template-columns:1fr}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);min-width:0}
+.kpi .k{font-size:12px;color:var(--dim);margin-bottom:10px}
+.kpi .v{font-size:28px;font-weight:700;letter-spacing:-.6px}
+.kpi .s{font-size:11px;color:var(--dim);margin-top:6px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1000px){.two-col{grid-template-columns:1fr}}
+.bar-row{display:grid;grid-template-columns:minmax(100px,200px) 1fr auto;gap:10px;align-items:center;margin:9px 0;font-size:12px}
+.bar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
+.bar-track{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;background:var(--accent);border-radius:99px;min-width:2px}
+.bar-val{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chart-wrap{overflow-x:auto;padding-bottom:4px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:180px;min-width:520px;padding:10px 4px 0;border-bottom:1px solid var(--line)}
+.chart-col{flex:1;min-width:14px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.chart-bar{width:70%;max-width:32px;min-height:2px;background:var(--accent);border-radius:5px 5px 0 0}
+.chart-bar.alt{background:var(--accent2)}
+.chart-label{font-size:10px;color:var(--dim);margin-top:4px;white-space:nowrap}
+.mini-table{width:100%;font-size:12px}
+.mini-table th,.mini-table td{padding:7px 6px}
+.empty-box{text-align:center;color:var(--dim);padding:30px 10px;border:1px dashed var(--line);border-radius:10px}
+
+.heat-grid{border-collapse:separate;border-spacing:3px;font-size:10px;color:var(--dim)}
+.heat-grid td,.heat-grid th{padding:0;border:0;text-align:center}
+.heat-cell{width:15px;height:15px;border-radius:4px;background:var(--panel2);display:inline-block}
+@media(max-width:860px){body>header{padding:12px 14px}.header-right{display:none}.main-nav-btn{padding:6px 10px;font-size:12px}main{padding:16px 12px 60px}}
+
+/* Qoder dashboard visual reference */
+:root{--bg-secondary:#faf9f5;--bg-primary:#f0eee8;--bg-tertiary:#e9e6df;--bg-quinary:#f6f4ee;--text-primary:#2d2a26;--text-secondary:#6d6760;--text-tertiary:#a29c95;--text-quaternary:#c0bab3;--border-color:#e3e1db;--border-hover:#cecac4;--primary-color:#8b8680;--primary-active:#726d67;--viz-success:#10b981;--viz-failure:#c65746;--amber-color:#d97706;--bg:var(--bg-secondary);--panel:var(--bg-primary);--panel2:var(--bg-quinary);--panel3:var(--bg-tertiary);--fg:var(--text-primary);--dim:var(--text-secondary);--dim-light:var(--text-tertiary);--line:var(--border-color);--line-hover:var(--border-hover);--accent:#726d67;--accent-hover:#2d2a26;--accent-soft:color-mix(in srgb,var(--primary-color) 10%,transparent);--accent2:var(--viz-success);--accent2-soft:color-mix(in srgb,var(--viz-success) 12%,transparent);--bad:var(--viz-failure);--bad-soft:color-mix(in srgb,var(--viz-failure) 12%,transparent);--header-bg:color-mix(in srgb,var(--bg-secondary) 86%,transparent);--shadow:none;--shadow-sm:none;--shadow-md:0 10px 24px #2d2a260b;--page-pad:clamp(18px,3.5vw,48px)}
+[data-theme="dark"]{--bg-secondary:#151412;--bg-primary:#1d1b18;--bg-tertiary:#262320;--bg-quinary:#191714;--text-primary:#f6f4f1;--text-secondary:#c9c3bb;--text-tertiary:#9c958d;--text-quaternary:#6f6962;--border-color:#3a3530;--border-hover:#5a544d;--primary-color:#8b8680;--primary-active:#a6a099;--viz-success:#0fae78;--viz-failure:#cf4b3a;--bg:var(--bg-secondary);--panel:var(--bg-primary);--panel2:var(--bg-quinary);--panel3:var(--bg-tertiary);--fg:var(--text-primary);--dim:var(--text-secondary);--line:var(--border-color);--line-hover:var(--border-hover);--accent:#a6a099;--accent-hover:#f6f4f1;--accent2:var(--viz-success);--bad:var(--viz-failure);--header-bg:color-mix(in srgb,var(--bg-secondary) 86%,transparent)}
+body{background:var(--bg-secondary);color:var(--text-primary)}
+body>header{min-height:72px;border:0;background:var(--header-bg);box-shadow:none;backdrop-filter:blur(16px)}
+main{padding:38px var(--page-pad) 64px;max-width:1600px}
+h1{font-size:17px}
+.main-nav{gap:4px;padding:4px;background:var(--bg-secondary);border-radius:999px;border:1px solid var(--border-color)}
+.main-nav-btn{border:0;border-radius:999px;background:transparent;color:var(--text-secondary)}
+.main-nav-btn.active{background:var(--bg-primary);color:var(--text-primary);box-shadow:0 1px 4px #0000000c}
+.button,button{background:var(--text-primary);color:var(--bg-secondary);border:1px solid transparent;border-radius:8px;box-shadow:none}
+button:hover{background:var(--text-primary);color:var(--bg-secondary);filter:brightness(1.05)}
+button.sec{background:transparent;color:var(--text-secondary);border:1px solid var(--border-color)}
+button.sec:hover{background:var(--bg-tertiary);border-color:var(--border-hover);color:var(--text-primary)}
+.card,.kpi,.stats-nav{background:var(--bg-primary);border:1px solid var(--border-color);box-shadow:none;border-radius:16px}
+section{background:color-mix(in srgb,var(--bg-primary) 82%,transparent);border:1px solid var(--border-color);border-radius:16px;box-shadow:none}
+th{background:var(--bg-quinary);color:var(--text-secondary)}
+.admin-page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px}
+.admin-page-heading h2{font-size:clamp(28px,3vw,40px);letter-spacing:-.03em;font-weight:650;margin:4px 0;color:var(--text-primary)}
+.admin-page-heading p{color:var(--dim);font-size:13px;margin:6px 0 0}
+.admin-eyebrow{font-size:10px;letter-spacing:1.6px;color:var(--text-tertiary);font-weight:650}
+.model-catalog-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 22px;padding:16px 18px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-secondary)}
+.model-catalog-toolbar p{margin:0;font-size:12px;color:var(--text-tertiary);line-height:1.7}
+.model-catalog-toolbar #modelCatalogState{margin-left:auto;font:11px ui-monospace,monospace;color:var(--text-secondary)}
+#pageModels .model-catalog-realms{display:flex;gap:3px;padding:3px;border-radius:10px;background:var(--bg-tertiary);flex:none}
+#pageModels .model-catalog-realms button{background:transparent;color:var(--text-secondary);border:1px solid transparent;border-radius:8px;min-height:34px;padding:7px 13px;font-size:12px;box-shadow:none}
+#pageModels .model-catalog-realms button.active{background:var(--bg-secondary);border-color:var(--border-color);color:var(--text-primary);font-weight:650;box-shadow:0 1px 3px #0000000d}
+#modelsTable{width:100%;border-collapse:collapse;font-size:13px}
+#modelsTable th{text-align:left;vertical-align:middle;padding:11px 14px}
+#modelsTable td{padding:18px 14px;vertical-align:top;border-bottom:1px solid var(--line)}
+#modelsTable td:last-child,#modelsTable th:last-child{border-bottom:0}
+.model-id{font-weight:650;font-size:14px;color:var(--text-primary)}
+.model-desc{font-size:12px;color:var(--text-tertiary);margin-top:6px;line-height:1.7}
+.model-chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid var(--border-color);color:var(--text-secondary);margin-right:5px;margin-bottom:4px;background:var(--bg-secondary)}
+.model-chip.green{color:#15803d;border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.08)}
+.model-chip.blue{color:#1d4ed8;border-color:rgba(37,99,235,.25);background:rgba(37,99,235,.08)}
+.model-chip.amber{color:#b45309;border-color:rgba(217,119,6,.3);background:rgba(217,119,6,.08)}
+.model-num{font-size:14px;font-weight:650;color:var(--text-primary)}
+.model-num small{font-weight:400;color:var(--text-tertiary)}
+
+pre,pre.out{background:var(--bg-quinary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:8px;padding:14px;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
+
+/* Qoder 9.9 visual alignment */
+body{background:var(--bg-secondary);color:var(--text-primary);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1760px;padding:38px var(--page-pad) 64px}
+.admin-page-heading h2{font-size:clamp(24px,2.1vw,30px);letter-spacing:-1px;font-weight:650}
+.admin-page-heading p{font-size:13px}
+.icon-btn{width:38px;height:38px;display:inline-grid;place-items:center;padding:0;border-radius:11px;background:var(--bg-primary);border:1px solid var(--border-color);color:var(--text-secondary);font-size:16px;line-height:1}
+.icon-btn:hover{background:var(--bg-tertiary);border-color:var(--border-hover);color:var(--text-primary)}
+.header-right .meta{display:none}
+
+#modelsTable{width:100%;border-collapse:collapse;font-size:12px}
+#modelsTable th{background:var(--bg-primary);color:var(--text-secondary);font-size:11px;font-weight:600;padding:13px 14px;border-bottom:1px solid var(--border-color)}
+#modelsTable td{padding:16px 14px;border-bottom:1px solid var(--border-color);vertical-align:top;line-height:1.6}
+#modelsTable tbody tr:last-child td{border-bottom:0}
+#modelsTable tbody tr:hover{background:color-mix(in srgb,var(--bg-primary) 70%,transparent)}
+.model-chip.purple{color:#7c3aed;border-color:rgba(124,58,237,.3);background:rgba(124,58,237,.12)}
+.model-chip.green{color:var(--viz-success);border-color:color-mix(in srgb,var(--viz-success) 35%,transparent);background:color-mix(in srgb,var(--viz-success) 10%,transparent)}
+.model-chip.blue{color:#2563eb;border-color:rgba(37,99,235,.25);background:rgba(37,99,235,.08)}
+.model-ctx-select{width:100%;min-width:94px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:8px;padding:7px 9px;font-size:12px;color:var(--text-primary)}
+
+.logs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:0 0 20px}
+.logs-head h2{margin:0;font-size:clamp(24px,2.1vw,30px);letter-spacing:-1px;font-weight:650}
+.logs-sub{margin-top:6px;color:var(--text-secondary);font-size:12px}
+.logs-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#logStatsBadge{font-size:12px;color:var(--text-secondary);margin-right:6px}
+#logStatsBadge .err{color:var(--viz-failure)}
+#btnToggleLogAuto.is-on{color:var(--viz-success);font-weight:650}
+.log-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 14px;margin-bottom:14px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:12px}
+.seg{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:9px;background:var(--bg-tertiary);border:1px solid var(--border-color);flex-wrap:wrap}
+.seg button{background:transparent;color:var(--text-secondary);border:1px solid transparent;border-radius:7px;padding:6px 11px;font-size:11px;font-weight:600;box-shadow:none;min-height:30px}
+.seg button:hover{background:var(--bg-secondary);color:var(--text-primary);filter:none}
+.seg button.active{background:var(--primary-active);color:#fff;border-color:transparent}
+.log-search{flex:1;min-width:220px}
+.log-search input{width:100%;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text-primary)}
+.terminal{background:var(--bg-primary);border:1px solid var(--border-color);border-radius:12px;overflow:hidden}
+.terminal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:var(--bg-quinary);border-bottom:1px solid var(--border-color);font-size:11px;color:var(--text-tertiary)}
+.terminal-dots{display:flex;align-items:center;gap:6px}
+.terminal-dots>span:not(.dot-red):not(.dot-amber):not(.dot-green){margin-left:8px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.dot-red,.dot-amber,.dot-green{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot-red{background:#ef4444}.dot-amber{background:#f59e0b}.dot-green{background:#22c55e}
+#logTerminalBody{max-height:66vh;overflow:auto;padding:8px 14px;background:var(--bg-primary);font:12px/1.85 ui-monospace,SFMono-Regular,Consolas,monospace}
+.log-line{display:flex;align-items:flex-start;gap:10px;padding:1px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.log-line:hover{background:var(--bg-tertiary)}
+.log-ts{flex:none;color:var(--text-tertiary)}
+.log-lvl{flex:none;min-width:46px;text-align:center;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-secondary);font-size:10px;font-weight:700;padding:0 5px}
+.log-lvl.INFO{color:#5b6b7c;background:color-mix(in srgb,#5b6b7c 10%,transparent)}
+.log-lvl.WARN{color:var(--amber-color);background:color-mix(in srgb,var(--amber-color) 12%,transparent);border-color:color-mix(in srgb,var(--amber-color) 30%,transparent)}
+.log-lvl.ERROR{color:var(--viz-failure);background:color-mix(in srgb,var(--viz-failure) 12%,transparent);border-color:color-mix(in srgb,var(--viz-failure) 30%,transparent)}
+.log-tag{flex:none;color:var(--text-tertiary)}
+.log-msg{color:var(--text-primary)}
+
+.settings-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:start}
+.settings-layout.collapsed{grid-template-columns:48px minmax(0,1fr)}
+.settings-layout.collapsed .page-sidebar-title,.settings-layout.collapsed .page-nav-top,.settings-layout.collapsed .page-nav{display:none}
+.settings-layout.collapsed .page-sidebar-head{padding:0;border:0;margin:0;justify-content:center}
+.page-sidebar{position:sticky;top:88px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:14px;padding:12px;box-shadow:none}
+.page-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 10px;border-bottom:1px solid var(--border-color);margin-bottom:8px}
+.page-sidebar-title{font-size:12px;font-weight:650;color:var(--text-secondary);letter-spacing:.8px}
+.page-sidebar-toggle{width:26px;height:26px;padding:0;display:inline-grid;place-items:center;border-radius:7px;background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-secondary);font-size:13px;line-height:1;box-shadow:none}
+.page-sidebar-toggle:hover{background:var(--bg-secondary);color:var(--text-primary);filter:none}
+.page-nav-top{display:block;width:100%;text-align:left;background:transparent;border:0;box-shadow:none;color:var(--text-secondary);padding:8px 10px;border-radius:8px;font-size:12px}
+.page-nav-top:hover,.page-nav-item:hover{background:var(--bg-tertiary);color:var(--text-primary);filter:none}
+.page-nav{display:flex;flex-direction:column;gap:2px}
+.page-nav-item{display:block;width:100%;text-align:left;background:transparent;border:0;box-shadow:none;color:var(--text-secondary);padding:9px 10px;border-radius:8px;font-size:12px;font-weight:500}
+.page-nav-item.active{background:var(--bg-tertiary);color:var(--text-primary);font-weight:650}
+.settings-body{min-width:0}
+.settings-body section{background:color-mix(in srgb,var(--bg-primary) 78%,transparent);border-radius:16px}
+.settings-body section h2{font-size:14px;color:var(--text-primary);text-transform:none;letter-spacing:-.15px;margin:0 0 14px;justify-content:flex-start;display:flex;align-items:center;gap:6px}
+.settings-body section h2 em{font-size:11px;font-weight:400;color:var(--dim);margin-left:4px}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-field{display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--dim);min-width:0}
+.admin-field input,.admin-field select{width:100%;font-size:12px;background:var(--bg-quinary);border:1px solid var(--border-color);border-radius:8px;padding:9px 10px;color:var(--text-primary)}
+.check-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);margin:14px 0 0}
+.check-row input{width:15px;height:15px;accent-color:var(--primary-active);margin:0}
+.shutdown-list{font-size:12px;color:var(--dim);margin:6px 0 0;padding-left:18px;line-height:1.8}
+.settings-body section table td{padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.settings-body section table td:first-child{width:150px;color:var(--dim);border-bottom:0}
+@media(max-width:900px){.settings-layout{grid-template-columns:1fr}.page-sidebar{position:static}.settings-grid{grid-template-columns:1fr}}
+@media(max-width:680px){.logs-actions{gap:6px}.log-toolbar{gap:8px}.seg{max-width:100%}}
+
+
+.badge-effort{display:inline-block;border:1px solid var(--border-color);border-radius:7px;padding:2px 9px;font-size:11px;font-weight:600;color:var(--text-secondary);background:var(--bg-primary);white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <h1><span class="dot"></span>SCNet 网关看板</h1>
+    <nav class="main-nav">
+      <button class="main-nav-btn active" data-page="overview">总览</button>
+      <button class="main-nav-btn" data-page="models">模型</button>
+      <button class="main-nav-btn" data-page="accounts">账号</button>
+      <button class="main-nav-btn" data-page="stats">统计</button>
+      <button class="main-nav-btn" data-page="logs">运行日志</button>
+      <button class="main-nav-btn" data-page="agents">智能体配置</button>
+      <button class="main-nav-btn" data-page="settings">设置</button>
+    </nav>
+  </div>
+  <div class="header-right">
+    <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="切换主题" aria-label="切换主题">☾</button>
+    <button class="icon-btn" onclick="refreshState()" title="刷新网关状态" aria-label="刷新网关状态">↻</button>
+  </div>
+</header>
+<main>
+  <div class="page active" id="page-overview">
+    <div class="admin-page-heading"><div><div class="admin-eyebrow">GATEWAY</div><h2>总览</h2><p>SCNet 网关状态、账号池、免费额度与调用统计。</p></div></div>
+    <div class="cards">
+      <div class="card accent"><div class="k">可用账号池</div><div class="v" id="statKeys">-</div><div class="s" id="statKeysSub">-</div></div>
+      <div class="card accent2"><div class="k">免费额度合计</div><div class="v" id="statQuota">-</div><div class="s">按已查询 Key 汇总</div></div>
+      <div class="card"><div class="k">网关调用量</div><div class="v" id="statTotal">-</div><div class="s" id="statTotalSub">-</div></div>
+      <div class="card warn"><div class="k">请求成功率</div><div class="v" id="statRate">-</div><div class="s" id="statRateSub">-</div></div>
+    </div>
+    <div class="quick">
+      <section>
+        <h2>快速测试 <em>指定调用模型</em></h2>
+        <label>模型</label><select id="testModel"></select>
+        <label>提示词</label><textarea id="testPrompt">你好，请只回复 OK。</textarea>
+        <div class="toolbar no-margin" style="margin-top:12px"><button id="testBtn">发送测试</button><button class="sec" onclick="refreshBalances()">刷新额度</button><button class="sec" onclick="checkinAll()">立即签到</button></div>
+        <pre class="out" id="testOut" style="margin-top:12px">等待发送...</pre>
+      </section>
+      <section>
+        <h2>接入信息</h2>
+        <p class="muted">OpenAI 兼容客户端 / 智能体直接填写下面地址，并在请求体里指定 <code>model</code>：</p>
+        <pre id="endpointBox"></pre>
+        <p class="muted" style="margin-top:12px">模型名可从「模型」页查看，例如 <code>GLM-5.3-Flash</code>、<code>DeepSeek-V4.1-Flash-1017</code>。</p>
+        <div id="poolSummary" style="margin-top:16px"></div>
+      </section>
+    </div>
+    <section>
+      <h2>账号池 <em id="overviewKeyCount"></em></h2>
+      <div class="toolbar"><button class="sec" onclick="showPage('accounts')">管理账号</button><button class="sec" onclick="refreshBalances()">刷新免费额度</button><button class="sec" onclick="checkinAll()">立即签到</button></div>
+      <div class="table-wrap"><table><thead><tr><th>名称</th><th>状态</th><th>免费额度</th><th>请求</th></tr></thead><tbody id="overviewKeys"></tbody></table></div>
+    </section>
+    <section>
+      <h2>最近请求 <em id="recentTitle"></em></h2>
+      <div class="table-wrap"><table><thead><tr><th>时间</th><th>模型</th><th>账号</th><th>模式</th><th>耗时</th><th>首字</th><th>输入</th><th>输出</th><th>总 Token</th><th>状态</th></tr></thead><tbody id="recentLogs"></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="page" id="page-accounts">
+    <div class="admin-page-heading"><div><div class="admin-eyebrow">ACCOUNTS</div><h2>账号</h2><p>管理 SCNet API Key、平台会话与免费额度。</p></div></div>
+    <section>
+      <h2>账号池 <em id="keyCount"></em></h2>
+      <div class="toolbar"><button onclick="toggleAddForm()">+ 添加账号</button><button class="sec" onclick="refreshBalances()">刷新免费额度</button><button class="sec" onclick="checkinAll()">立即签到</button><button class="sec" onclick="importDsh()">导入 DSH 账号</button><button class="sec" onclick="batchKeys('enable-all')">全部启用</button><button class="sec" onclick="batchKeys('disable-all')">全部停用</button></div>
+      <div id="addCard" style="display:none;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel2);margin-bottom:16px">
+        <div class="formgrid">
+          <div><label>名称</label><input id="addName" placeholder="例如：主账号"></div>
+          <div><label>API Key *</label><input id="addKey" placeholder="sk-…"></div>
+          <div><label>控制台 Cookie（可选）</label><input id="addCookie" placeholder="登录 scnet.cn 后复制"></div>
+          <div><label>desktopToken（可选）</label><input id="addToken" placeholder="计算服务客户端令牌"></div>
+        </div>
+        <div class="rowgap" style="margin-top:12px"><button onclick="addKey()">保存账号</button><button class="sec" onclick="toggleAddForm()">取消</button></div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>名称</th><th>Key</th><th>状态</th><th>免费额度</th><th>请求</th><th>操作</th></tr></thead><tbody id="keysBody"></tbody></table></div>
+      <p class="empty" id="emptyKeys" style="display:none">还没有配置 Key。</p>
+      <p class="muted" style="margin-top:12px">401 / 402 / 429 / 434 会记录到对应 Key 并自动冷却，下一次请求切换到可用账号。</p>
+    </section>
+  </div>
+
+  <div class="page" id="page-stats">
+    <div class="stats-layout">
+      <aside class="stats-nav">
+        <div class="stats-nav-title">本页导航</div>
+        <button onclick="scrollToStats('statsOverview')">统计概览</button>
+        <button onclick="scrollToStats('statsTopModels')">模型用量</button>
+        <button onclick="scrollToStats('statsTopAccounts')">账号用量</button>
+        <button onclick="scrollToStats('statsTrend')">按天 Token 趋势</button>
+        <button onclick="scrollToStats('statsHours')">请求时段分布</button>
+        <button onclick="scrollToStats('statsHeatmap')">活跃热力图</button>
+        <button onclick="scrollToStats('statsInsight')">用量洞察</button>
+      </aside>
+      <div>
+        <section id="statsOverview" style="padding:18px 20px">
+          <div class="stats-head">
+            <div><span class="stats-title">统计概览</span> <span class="muted" id="statsRangeLabel">最近 7 天</span></div>
+            <div class="range-group" id="statsRanges">
+              <button class="range-btn" data-range="today">今天</button>
+              <button class="range-btn active" data-range="7d">7 天</button>
+              <button class="range-btn" data-range="30d">30 天</button>
+              <button class="range-btn" data-range="month">本月</button>
+              <button class="range-btn" data-range="all">全部</button>
+            </div>
+          </div>
+          <div class="kpi-cards">
+            <div class="kpi"><div class="k">总请求数</div><div class="v" id="kpiTotal">-</div><div class="s" id="kpiTotalSub">-</div></div>
+            <div class="kpi"><div class="k">成功请求数</div><div class="v" id="kpiOk" style="color:var(--accent2)">-</div><div class="s" id="kpiOkSub">-</div></div>
+            <div class="kpi"><div class="k">总 Token</div><div class="v" id="kpiTokens">-</div><div class="s" id="kpiTokensSub">-</div></div>
+            <div class="kpi"><div class="k">活跃天数</div><div class="v" id="kpiDays">-</div><div class="s" id="kpiDaysSub">-</div></div>
+            <div class="kpi"><div class="k">当前连续天数</div><div class="v" id="kpiStreak">-</div><div class="s" id="kpiStreakSub">-</div></div>
+            <div class="kpi"><div class="k">TOP 模型</div><div class="v" id="kpiTopModel" style="font-size:20px">-</div><div class="s" id="kpiTopModelSub">-</div></div>
+          </div>
+        </section>
+        <div class="two-col">
+          <section id="statsTopModels"><h2>模型用量 <em>按请求数</em></h2><div id="topModels"></div></section>
+          <section id="statsTopAccounts"><h2>账号用量 <em>按请求数</em></h2><div id="topAccounts"></div></section>
+        </div>
+        <div class="two-col">
+          <section id="statsModels"><h2>模型明细</h2><div class="table-wrap"><table class="mini-table"><thead><tr><th>模型</th><th>请求</th><th>成功率</th><th>Token</th><th>平均耗时</th></tr></thead><tbody id="statsBody"></tbody></table></div></section>
+          <section id="statsStatus"><h2>状态与模式</h2><div id="statsStatusBox"></div></section>
+        </div>
+        <section id="statsTrend"><h2>按天 Token 趋势</h2><div class="chart-wrap"><div class="chart" id="tokenTrend"></div></div></section>
+        <section id="statsHours"><h2>请求时段分布</h2><div class="chart-wrap"><div class="chart" id="hourChart"></div></div></section>
+        <section id="statsHeatmap"><h2>活跃热力图 <em>按本地日期与小时</em></h2><div class="table-wrap" id="heatmapBox"></div></section>
+        <section id="statsInsight"><h2>用量洞察</h2><div id="insightBox" class="sub"></div></section>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-logs">
+    <div class="logs-head">
+      <div>
+        <h2>网关运行日志</h2>
+        <div class="logs-sub">实时捕获反向代理请求、流式转发、模型调用与异常告警（内存保留最新 5000 条）</div>
+      </div>
+      <div class="logs-actions">
+        <span id="logStatsBadge">加载中...</span>
+        <button class="sec mini" onclick="loadLogs(true)">刷新</button>
+        <button class="sec mini" id="btnToggleLogAuto" onclick="toggleLogAuto()">实时监听中</button>
+        <button class="sec mini" id="btnToggleLogScroll" onclick="toggleLogScroll()">自动滚屏: 开</button>
+        <button class="sec mini" onclick="copyFilteredLogs()">复制</button>
+        <button class="sec mini" onclick="exportLogsFile()">导出</button>
+        <button class="danger mini" onclick="clearLogs()">清空</button>
+      </div>
+    </div>
+
+    <div class="log-toolbar">
+      <div class="seg" role="group" aria-label="日志级别">
+        <button class="active" data-log-level="" onclick="setLogLevel(this)">全部级别</button>
+        <button data-log-level="INFO" onclick="setLogLevel(this)">INFO</button>
+        <button data-log-level="WARN" onclick="setLogLevel(this)">WARN</button>
+        <button data-log-level="ERROR" onclick="setLogLevel(this)">ERROR</button>
+      </div>
+      <div class="seg" role="group" aria-label="日志模块">
+        <button class="active" data-log-tag="" onclick="setLogTag(this)">全部模块</button>
+        <button data-log-tag="chat" onclick="setLogTag(this)">对话</button>
+        <button data-log-tag="tasks" onclick="setLogTag(this)">任务福利</button>
+        <button data-log-tag="scheduler" onclick="setLogTag(this)">调度器</button>
+        <button data-log-tag="accounts" onclick="setLogTag(this)">账号</button>
+        <button data-log-tag="system" onclick="setLogTag(this)">系统</button>
+      </div>
+      <div class="log-search">
+        <input id="logSearchInput" type="text" placeholder="过滤关键字 (如 model, token, 401, error)..." oninput="renderLogsTerminal()">
+      </div>
+    </div>
+
+    <div class="terminal">
+      <div class="terminal-head">
+        <div class="terminal-dots"><span class="dot-red"></span><span class="dot-amber"></span><span class="dot-green"></span><span>scnet-proxy.log</span></div>
+        <div id="logTerminalStatus">就绪</div>
+      </div>
+      <div id="logTerminalBody"></div>
+    </div>
+  </div>
+  <div class="page" id="page-models">
+    <div class="admin-page-heading">
+      <div><div class="admin-eyebrow">MODEL CATALOG</div><h2>模型</h2><p>官方能力、上下文与最大输出，集中管理。</p></div>
+      <button class="sec" onclick="refreshState()">刷新模型</button>
+    </div>
+    <div class="model-catalog-toolbar">
+      <div class="seg model-catalog-realms" role="group" aria-label="模型目录">
+        <button type="button" id="modelCatalogAll" class="active" aria-pressed="true" onclick="setModelCatalogFilter('all')">全部模型 (All)</button>
+        <button type="button" id="modelCatalogFree" aria-pressed="false" onclick="setModelCatalogFilter('free')">免费额度 (Free)</button>
+      </div>
+      <p>仅切换模型视图，不改变网关的实际模型目录。</p>
+      <span id="modelCatalogState" role="status" aria-live="polite"></span>
+    </div>
+    <section id="sectionModels">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:14px;flex-wrap:wrap">
+        <h2 style="margin:0">当前平台模型库与能力清单 <em id="availModelCount"></em></h2>
+        <div style="font-size:12px;color:var(--dim)">来自 SCNet 平台接口：官方模型名、上下文窗口、最大输出与能力标签</div>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="modelsTable">
+          <thead>
+            <tr>
+              <th style="text-align:left;width:300px">模型 ID（填官方模型名）</th>
+              <th style="text-align:center;width:185px">免费额度 / 计费状态</th>
+              <th style="text-align:center;width:160px">模型能力</th>
+              <th style="text-align:center;width:130px">上下文窗口</th>
+              <th style="text-align:left">思考档位</th>
+              <th style="text-align:center;width:130px">上下文设置</th>
+            </tr>
+          </thead>
+          <tbody id="modelsBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="modelsError" style="margin:14px 0 0"></p>
+    </section>
+  </div>
+  <div class="page" id="page-agents">
+    <div class="admin-page-heading"><div><div class="admin-eyebrow">AGENT SETUP</div><h2>智能体配置</h2><p>给其它智能体复制带模型名的接入配置。</p></div></div>
+    <section>
+      <h2>智能体配置 <em>先选模型，再复制配置</em></h2>
+      <div class="formgrid" style="max-width:720px">
+        <div><label>目标模型</label><select id="agentModel"></select></div>
+        <div><label>网关 Base URL</label><input id="agentBase" readonly></div>
+      </div>
+      <p class="muted" style="margin-top:12px">其它智能体不需要在网关看板里选模型：把 Base URL 填成网关地址后，客户端会自动读取 <code>/v1/models</code>；在客户端模型列表里选择或手动填写模型 ID 即可。下面的配置已经带上当前选中的模型。</p>
+      <div id="agentGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:16px"></div>
+    </section>
+  </div>
+
+  <div class="page" id="page-settings">
+    <div class="settings-layout" id="settingsLayout">
+      <aside class="page-sidebar" aria-label="本页区块导航">
+        <div class="page-sidebar-head">
+          <div class="page-sidebar-title">本页导航</div>
+          <button class="page-sidebar-toggle" id="settingsNavToggle" onclick="toggleSettingsNav()" title="收起本页导航" aria-label="收起本页导航" aria-expanded="true">«</button>
+        </div>
+        <button class="page-nav-top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 回到顶部</button>
+        <nav class="page-nav">
+          <button class="page-nav-item active" data-target="setRotation" onclick="scrollSettingsSection('setRotation',this)">账号轮换与预留额度</button>
+          <button class="page-nav-item" data-target="setCheckin" onclick="scrollSettingsSection('setCheckin',this)">每日自动签到</button>
+          <button class="page-nav-item" data-target="setRunInfo" onclick="scrollSettingsSection('setRunInfo',this)">运行信息</button>
+          <button class="page-nav-item" data-target="setShutdown" onclick="scrollSettingsSection('setShutdown',this)">关闭网关</button>
+        </nav>
+      </aside>
+
+      <div class="settings-body">
+        <div style="margin-bottom:16px">
+          <h2 style="margin:0;font-size:16px;color:var(--fg)">网关设置</h2>
+        </div>
+
+        <section id="setRotation">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="margin:0">账号轮换与预留额度 <em id="setRotationState"></em></h2>
+              <div class="hint" style="margin-top:4px">按策略从账号池选择可用 Key；低于预留免费额度的 Key 会被跳过。</div>
+            </div>
+          </div>
+          <div class="settings-grid">
+            <div class="admin-field">
+              <span>轮换方式</span>
+              <select id="rotation" onchange="saveSettings()">
+                <option value="round-robin">轮转</option>
+                <option value="fill-first">顺序（用尽再换）</option>
+                <option value="least-used">最少使用</option>
+              </select>
+            </div>
+            <div class="admin-field">
+              <span>预留免费额度（Tokens）</span>
+              <input id="reserve" type="number" min="0" step="1000000" value="0">
+            </div>
+          </div>
+          <div class="hint" style="margin-top:10px">0 表示不限制；后台每小时刷新免费额度。</div>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+            <button onclick="saveSettings()">保存设置</button>
+            <button class="sec" onclick="refreshBalances()">刷新额度</button>
+          </div>
+        </section>
+
+        <section id="setCheckin">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="margin:0">每日自动签到 <em id="setCheckinState"></em></h2>
+              <div class="hint" style="margin-top:4px">每天自动访问曙光福利中心领取免费额度；也可以手动立即签到。</div>
+            </div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="autoCheckin" onchange="saveSettings()"><span>每天自动领取免费额度</span></label>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+            <button onclick="saveSettings()">保存并应用</button>
+            <button class="sec" onclick="checkinAll()">立即签到</button>
+          </div>
+        </section>
+
+        <section id="setRunInfo">
+          <h2>运行信息</h2>
+          <table>
+            <tbody>
+              <tr><td>当前版本</td><td class="mono" id="setVersion">-</td></tr>
+              <tr><td>监听地址</td><td class="mono" id="setEndpoint">-</td></tr>
+              <tr><td>账号存储目录</td><td class="mono">E:\scnet2api-hub\accounts\scnet-credentials.json</td></tr>
+              <tr><td>请求日志</td><td class="mono">E:\scnet2api-hub\accounts\scnet-request-log.json</td></tr>
+              <tr><td>设置文件</td><td class="mono">E:\scnet2api-hub\accounts\scnet-keys-state.json</td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="sec" onclick="refreshState()">刷新</button>
+          </div>
+        </section>
+
+        <section id="setShutdown">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="margin:0">关闭网关</h2>
+              <ul class="shutdown-list">
+                <li>停止当前网关进程（等价于 stop-scnet-proxy.bat）。</li>
+                <li>停止后需用 start-scnet-proxy.bat 重新启动。</li>
+                <li>正在转发的请求可能被中断。</li>
+              </ul>
+            </div>
+            <button class="danger" onclick="shutdownGateway()">关闭网关</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+</main>
+<div class="toast" id="toast"></div>
+<script>
+let state=null;
+let MODEL_CATALOG_FILTER='all';
+let LOG_LEVEL_FILTER='',LOG_TAG_FILTER='',LOG_AUTO=true,LOG_SCROLL=true;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>{n=Number(n)||0;return n>=1e8?(n/1e8).toFixed(2)+' 亿':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':String(Math.round(n))};
+const ms=n=>n==null?'-':(Number(n)>=1000?(Number(n)/1000).toFixed(2)+' s':Number(n)+' ms');
+let toastTimer;function toast(t,bad){const el=$('toast');el.textContent=t;el.className='toast'+(bad?' err':'');el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',3500)}
+async function api(path,opt){const r=await fetch(path,opt);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||d.error||d.message||('HTTP '+r.status));return d}
+async function refreshState(){try{state=await api('/api/state');render();if($('page-overview').classList.contains('active'))loadRecentLogs();}catch(e){toast(String(e.message||e),true)}}
+async function loadLogs(silent){try{window._logs=await api('/api/logs?limit=5000');renderLogsTerminal();renderStats(window._logs.logs||[])}catch(e){if(!silent)toast(String(e.message||e),true)}}
+function toggleTheme(){const dark=document.documentElement.getAttribute('data-theme')==='dark';const next=dark?'light':'dark';document.documentElement.setAttribute('data-theme',next);$('themeBtn').textContent=next==='dark'?'☀':'☾';localStorage.setItem('scnet-theme',next)}
+async function importDsh(){if(await post('/api/keys',{action:'import-dsh'}))toast('已导入 DSH 账号')}
+async function batchKeys(action){if(await post('/api/keys',{action}))toast(action==='enable-all'?'已全部启用':'已全部停用')}
+async function testOne(id){try{const r=await api('/api/keys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'test',id})});const t=r.test||{};toast(t.ok?'账号可用，平台返回 '+(t.models||0)+' 个模型':'测试失败：'+(t.error||t.status||''),!t.ok)}catch(e){toast(String(e.message||e),true)}}
+async function clearLogs(){if(!confirm('清空所有请求日志？'))return;try{await api('/api/logs/clear',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});window._logs={logs:[],count:0};renderLogs(window._logs,'logsBody',false);renderStats([]);toast('日志已清空')}catch(e){toast(String(e.message||e),true)}}
+let statsRange='7d';
+function scrollToStats(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
+function dayKey(ts){const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function statsStart(){const now=Date.now();if(statsRange==='today'){const d=new Date(now);d.setHours(0,0,0,0);return d.getTime()}if(statsRange==='7d')return now-7*86400000;if(statsRange==='30d')return now-30*86400000;if(statsRange==='month'){const d=new Date(now);d.setDate(1);d.setHours(0,0,0,0);return d.getTime()}return 0}
+function barList(el,items,max){if(!items.length){el.innerHTML='<div class="empty-box">所选范围内没有请求记录</div>';return}el.innerHTML=items.map(it=>`<div class="bar-row"><div class="bar-name" title="${esc(it.name)}">${esc(it.name)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(2,Math.round(it.value/Math.max(1,max)*100))}%"></div></div><div class="bar-val">${it.value}</div></div>`).join('')}
+function renderStats(logs){
+ logs=logs||[];const from=statsStart();const rows=logs.filter(l=>Number(l.at||0)>=from);
+ const total=rows.length,ok=rows.filter(l=>l.status===200).length,err=total-ok;
+ const inputT=rows.reduce((s,l)=>s+Number(l.prompt_tokens||0),0),outputT=rows.reduce((s,l)=>s+Number(l.completion_tokens||0),0),allT=rows.reduce((s,l)=>s+Number(l.total_tokens||0),0);
+ const days=new Set(rows.map(l=>dayKey(l.at)));let streak=0;const cursor=new Date();cursor.setHours(0,0,0,0);while(days.has(dayKey(cursor.getTime()))){streak++;cursor.setDate(cursor.getDate()-1)}
+ const byModel={},byKey={},byStatus={},byMode={stream:0,normal:0},byDay={},byHour={},byDayHour={};
+ rows.forEach(l=>{const m=l.model||'-';const mk=byModel[m]||(byModel[m]={name:m,value:0,ok:0,tokens:0,dur:0,n:0});mk.value++;if(l.status===200)mk.ok++;mk.tokens+=Number(l.total_tokens||0);mk.dur+=Number(l.duration_ms||0);mk.n++;
+  const k=l.key||'(未记录)';const ak=byKey[k]||(byKey[k]={name:k,value:0});ak.value++;
+  const st=String(l.status||0);byStatus[st]=(byStatus[st]||0)+1;
+  if(l.stream)byMode.stream++;else byMode.normal++;
+  const dk=dayKey(l.at);byDay[dk]=(byDay[dk]||0)+Number(l.total_tokens||0);
+  const hr=new Date(l.at).getHours();byHour[hr]=(byHour[hr]||0)+1;const dh=dk+'|'+hr;byDayHour[dh]=(byDayHour[dh]||0)+1;
+ });
+ const models=Object.values(byModel).sort((a,b)=>b.value-a.value),accounts=Object.values(byKey).sort((a,b)=>b.value-a.value);
+ const topModel=models[0]||null;
+ const labelMap={today:'今天', '7d':'最近 7 天','30d':'最近 30 天',month:'本月',all:'全部'};
+ const set=(id,v)=>{const el=$(id);if(el)el.textContent=v};
+ set('statsRangeLabel',labelMap[statsRange]||'最近 7 天');
+ set('kpiTotal',total);set('kpiTotalSub',(statsRange==='today'?'今天':'所选范围')+' · 成功 '+ok+' / 失败 '+err);
+ set('kpiOk',ok);set('kpiOkSub',(total?Math.round(ok/total*1000)/10:0)+'% 成功 · '+err+' 失败');
+ set('kpiTokens',fmt(allT));set('kpiTokensSub','输入 '+fmt(inputT)+' + 输出 '+fmt(outputT));
+ set('kpiDays',days.size);set('kpiDaysSub','所选范围内有请求的自然日');
+ set('kpiStreak',streak);set('kpiStreakSub','含今天在内往前数');
+ set('kpiTopModel',topModel?topModel.name:'—');set('kpiTopModelSub',topModel?topModel.value+' 次请求':'暂无请求');
+ barList($('topModels'),models.slice(0,6),models[0]?models[0].value:1);
+ barList($('topAccounts'),accounts.slice(0,6),accounts[0]?accounts[0].value:1);
+ const tb=$('statsBody');if(tb)tb.innerHTML=models.length?models.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${m.value}</td><td>${Math.round(m.ok/Math.max(1,m.n)*1000)/10}%</td><td>${fmt(m.tokens)}</td><td>${ms(Math.round(m.dur/Math.max(1,m.n)))}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+ const sb=$('statsStatusBox');if(sb){const stRows=Object.entries(byStatus).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({name:k==='200'?'200 成功':'错误 '+k,value:v}));const modeRows=[{name:'流式',value:byMode.stream},{name:'普通',value:byMode.normal}];sb.innerHTML=(rows.length?stRows.map(it=>`<div class="bar-row"><div class="bar-name">${esc(it.name)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(2,Math.round(it.value/Math.max(1,total)*100))}%"></div></div><div class="bar-val">${it.value}</div></div>`).join('')+'<div style="height:10px"></div>'+modeRows.map(it=>`<div class="bar-row"><div class="bar-name">${it.name}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(2,Math.round(it.value/Math.max(1,total)*100))}%;background:var(--accent2)"></div></div><div class="bar-val">${it.value}</div></div>`).join(''):'<div class="empty-box">暂无数据</div>')}
+ const trend=$('tokenTrend');if(trend){const dates=Object.keys(byDay).sort();const max=Math.max(1,...Object.values(byDay));trend.innerHTML=dates.length?dates.map(d=>`<div class="chart-col"><div class="chart-bar" style="height:${Math.max(2,Math.round(byDay[d]/max*100))}%" title="${d}: ${fmt(byDay[d])} tokens"></div><div class="chart-label">${d.slice(5)}</div></div>`).join(''):'<div class="empty-box" style="width:100%">暂无 Token 趋势</div>'}
+ const hc=$('hourChart');if(hc){const max=Math.max(1,...Object.values(byHour));hc.innerHTML=Array.from({length:24},(_,h)=>`<div class="chart-col"><div class="chart-bar alt" style="height:${Math.max(2,Math.round((byHour[h]||0)/max*100))}%" title="${h}:00: ${byHour[h]||0} 次"></div><div class="chart-label">${h%3===0?String(h).padStart(2,'0'):''}</div></div>`).join('')}
+ const hb=$('heatmapBox');if(hb){const ds=Object.keys(byDay).sort().slice(-30);const hmax=Math.max(1,...Object.values(byDayHour));if(!ds.length)hb.innerHTML='<div class="empty-box">暂无活跃数据</div>';else{let html='<table class="heat-grid"><thead><tr><th></th>'+Array.from({length:24},(_,h)=>`<th>${h%3===0?String(h).padStart(2,'0'):''}</th>`).join('')+'</tr></thead><tbody>';ds.forEach(d=>{html+=`<tr><th style="text-align:right;padding-right:6px;white-space:nowrap">${d.slice(5)}</th>`;for(let h=0;h<24;h++){const c=byDayHour[d+'|'+h]||0;const a=c?Math.min(1,0.15+c/hmax*0.85):0;html+=`<td><span class="heat-cell" style="${c?'background:rgba(37,99,235,'+a.toFixed(2)+')':''}" title="${d} ${String(h).padStart(2,'0')}:00 · ${c} 次"></span></td>`}html+='</tr>'});html+='</tbody></table>';hb.innerHTML=html}}
+ const ib=$('insightBox');if(ib){if(!rows.length)ib.innerHTML='<div class="empty-box">所选范围内暂无请求，无法生成洞察</div>';else{const busiestHour=Object.entries(byHour).sort((a,b)=>b[1]-a[1])[0];const busiestDay=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];const avg=total?Math.round(add(rows,'total_tokens')/total):0;function add(arr,f){return arr.reduce((s,x)=>s+Number(x[f]||0),0)}const avgT=total?Math.round(allT/total):0;ib.innerHTML=`<div style="line-height:2"><div>· 请求最多的模型：<b>${esc(topModel?topModel.name:'—')}</b>（${topModel?topModel.value:0} 次）</div><div>· 请求最多的账号：<b>${esc(accounts[0]?accounts[0].name:'—')}</b>（${accounts[0]?accounts[0].value:0} 次）</div><div>· 最活跃时段：<b>${busiestHour?String(busiestHour[0]).padStart(2,'0')+':00':'-'}</b>（${busiestHour?busiestHour[1]:0} 次）</div><div>· 最活跃日期：<b>${busiestDay?busiestDay[0]:'-'}</b>（${busiestDay?fmt(busiestDay[1]):0} tokens）</div><div>· 平均每次请求消耗：<b>${fmt(avgT)}</b> tokens</div></div>`}}
+}
+document.querySelectorAll('.range-btn').forEach(b=>b.onclick=()=>{statsRange=b.dataset.range;document.querySelectorAll('.range-btn').forEach(x=>x.classList.toggle('active',x===b));renderStats((window._logs&&window._logs.logs)||[])});
+async function loadRecentLogs(){try{renderLogs(await api('/api/logs?limit=8'),'recentLogs',true)}catch(e){}}
+function showPage(name){if(!document.getElementById('page-'+name))return;document.querySelectorAll('.main-nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===name));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));try{history.replaceState(null,'','#'+name)}catch(e){}if(name==='logs')loadLogs();if(name==='overview')loadRecentLogs();if(name==='accounts')refreshState()}
+function render(){
+ if(!state)return;
+ if($('topEndpoint'))$('topEndpoint').textContent=state.endpoint;
+ $('endpointBox').textContent=state.endpoint+'\n\nPOST /v1/chat/completions\n{\n  "model": "GLM-5.3-Flash",\n  "messages": [{"role":"user","content":"你好"}]\n}';
+ const keys=state.keys||[];const enabled=keys.filter(k=>k.enabled).length;const ok=keys.filter(k=>k.balance?.ok);const remain=ok.reduce((s,k)=>s+Number(k.balance.remain||0),0);
+ $('statKeys').textContent=enabled+' / '+keys.length;$('statKeysSub').textContent='全部启用 · 状态健康';
+ $('statQuota').textContent=fmt(remain);
+ const st=state.stats||{};$('statTotal').textContent=st.total||0;$('statTotalSub').textContent='累计消耗 '+fmt(st.total_tokens||0)+' Token';
+ const rate=st.total?Math.round((st.success||0)/st.total*1000)/10:0;$('statRate').textContent=rate+'%';$('statRateSub').textContent=(st.errors||0)+' 次异常';
+ $('keyCount').textContent=keys.length+' 个';$('overviewKeyCount').textContent=keys.length+' 个';
+ $('poolSummary').innerHTML=keys.length?keys.map(k=>`<div style="margin-bottom:6px">${esc(k.name)} <span class="badge ${k.enabled?'ok':'off'}">${k.enabled?'可用':'停用'}</span> <span class="mono">${k.balance?.ok?fmt(k.balance.remain)+' tokens':'未查询额度'}</span></div>`).join(''):'<span class="muted">暂无账号</span>';
+ $('emptyKeys').style.display=keys.length?'none':'block';
+ renderKeys($('overviewKeys'),keys,true);renderKeys($('keysBody'),keys,false);
+ const models=state.models||[];
+ if($('modelCount'))$('modelCount').textContent=models.length+' 个';
+ const fam=modelFamily;
+ renderModelCatalog(models);
+ const sel=$('testModel');const prev=sel.value;sel.innerHTML=models.map(m=>`<option value="${esc(m.id)}">${esc(m.id)}</option>`).join('');if(prev&&models.some(m=>m.id===prev))sel.value=prev;else if(models.some(m=>m.id==='GLM-5.3-Flash'))sel.value='GLM-5.3-Flash';
+ const asel=$('agentModel');const aprev=asel.value;asel.innerHTML=models.map(m=>`<option value="${esc(m.id)}">${esc(m.id)}</option>`).join('');if(aprev&&models.some(m=>m.id===aprev))asel.value=aprev;else if(models.some(m=>m.id==='GLM-5.3-Flash'))asel.value='GLM-5.3-Flash';
+ $('agentBase').value=state.endpoint;renderAgents();
+ const s=state.settings||{};
+ if($('rotation'))$('rotation').value=s.rotation||'round-robin';
+ if($('reserve'))$('reserve').value=s.reserve||0;
+ if($('autoCheckin'))$('autoCheckin').checked=!!s.autoCheckin;
+ if($('setVersion'))$('setVersion').textContent=state.version||'-';
+ if($('setEndpoint'))$('setEndpoint').textContent=state.endpoint||'-';
+ if($('setRotationState'))$('setRotationState').textContent='('+(s.rotation==='fill-first'?'顺序':s.rotation==='least-used'?'最少使用':'轮转')+')';
+ if($('setCheckinState'))$('setCheckinState').textContent=($('autoCheckin').checked?'(已开启)':'(已关闭)');
+}
+function renderKeys(tbody,keys,compact){
+ tbody.innerHTML='';
+ if(!keys.length){tbody.innerHTML='<tr><td colspan="'+(compact?4:6)+'" class="empty">暂无账号</td></tr>';return}
+ keys.forEach(k=>{
+   const b=k.balance||{};const bal=b.ok?fmt(b.remain)+' / '+fmt(b.total):(b.error?'查询失败':'未查询');
+   const status=!k.enabled?'<span class="badge off">已停用</span>':k.coolingDown?'<span class="badge warn">冷却中</span>':'<span class="badge ok">可用</span>';
+   const tr=document.createElement('tr');
+   if(compact){tr.innerHTML=`<td><b>${esc(k.name)}</b>${k.hasSession?' <span class="badge s">会话</span>':''}</td><td>${status}</td><td>${esc(bal)}</td><td>${k.requests||0}</td>`;}
+   else{const rec=b.ok&&Array.isArray(b.records)?b.records.filter(r=>r.model).map(r=>esc(r.model)+': '+fmt(r.remain)).join(' · '):'';tr.innerHTML=`<td><b>${esc(k.name)}</b>${k.hasSession?'<div class="sub">已绑定平台会话</div>':''}</td><td class="mono">${esc(k.apiKey)}</td><td>${status}</td><td>${esc(bal)}${rec?'<div class="sub">'+rec+'</div>':''}</td><td>${k.requests||0}</td><td><div class="rowgap"><button class="sec mini" onclick="testOne('${k.id}')">测试</button><button class="sec mini" onclick="refreshOne('${k.id}')">刷新</button><button class="sec mini" onclick="toggleKey('${k.id}')">${k.enabled?'停用':'启用'}</button><button class="danger mini" onclick="removeKey('${k.id}','${escAttr(k.name)}')">删除</button></div></td>`;}
+   tbody.appendChild(tr);
+ });
+}
+const escAttr=s=>esc(s).replace(/\\n/g,' ');
+async function post(path,body){try{state=await api(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});render();if($('page-overview').classList.contains('active'))loadRecentLogs();return true}catch(e){toast(String(e.message||e),true);return false}}
+async function refreshBalances(){if(await post('/api/balance',{}))toast('免费额度已刷新')}
+async function refreshOne(id){if(await post('/api/balance',{id}))toast('额度已刷新')}
+async function checkinAll(){if(await post('/api/checkin',{}))toast('签到已完成')}
+async function toggleKey(id){await post('/api/keys',{action:'toggle',id})}
+async function removeKey(id,name){if(confirm('确定删除 '+name+' 吗？'))await post('/api/keys',{action:'remove',id})}
+async function addKey(){const apiKey=$('addKey').value.trim();if(!apiKey)return toast('请填写 API Key',true);const b={action:'add',apiKey,name:$('addName').value.trim()};const c=$('addCookie').value.trim();if(c)b.session={cookie:c};const t=$('addToken').value.trim();if(t)b.desktopToken=t;if(await post('/api/keys',b)){['addName','addKey','addCookie','addToken'].forEach(id=>$(id).value='');$('addCard').style.display='none';toast('账号已添加')}}
+function toggleAddForm(){const c=$('addCard');c.style.display=c.style.display==='none'?'block':'none'}
+async function saveSettings(){if(await post('/api/settings',{rotation:$('rotation').value,reserve:Number($('reserve').value)||0,autoCheckin:$('autoCheckin').checked}))toast('设置已保存')}
+function renderLogs(data,tbodyId,recent){
+ let logs=(data&&data.logs)||[];const filter=($('logFilter')&&$('logFilter').value||'').trim().toLowerCase();if(filter)logs=logs.filter(l=>[l.model,l.key,l.status,l.error].join(' ').toLowerCase().includes(filter));
+ const rows=recent?logs.slice(0,8):logs;
+ if(tbodyId==='logsBody')$('logCount').textContent=((data&&data.count)||0)+' 条';else $('recentTitle').textContent=((data&&data.count)||0)+' 条';
+ $(tbodyId).innerHTML=rows.length?rows.map(l=>`<tr><td>${new Date(l.at).toLocaleString('zh-CN',{hour12:false})}</td><td>${esc(l.model||'-')}</td><td>${esc(l.key||'-')}</td><td><span class="badge ${l.stream?'s':'off'}">${l.stream?'流式':'普通'}</span></td><td>${ms(l.duration_ms)}</td><td>${ms(l.first_ms)}</td><td>${l.prompt_tokens??'-'}</td><td>${l.completion_tokens??'-'}</td><td>${l.total_tokens??'-'}</td><td>${l.status===200?'<span class="badge ok">200</span>':'<span class="badge bad">'+esc(l.status)+'</span>'+(l.error?'<div class="sub">'+esc(l.error)+'</div>':'')}</td></tr>`).join(''):'<tr><td colspan="10" class="empty">暂无请求日志</td></tr>';
+}
+const AGENTS=[
+ {name:'Cherry Studio',desc:'OpenAI 兼容自定义提供商',fields:'Base URL / API Key / 模型'},
+ {name:'Chatbox',desc:'OpenAI 兼容 API',fields:'API 地址 / API Key / 模型'},
+ {name:'NextChat',desc:'OpenAI 兼容 API',fields:'接口地址 / API Key / 模型'},
+ {name:'Cline',desc:'VS Code 编程智能体',fields:'API Provider=OpenAI Compatible，填写 Base URL 和 Model ID'},
+ {name:'Roo Code',desc:'VS Code 编程智能体',fields:'API Provider=OpenAI Compatible，填写 Base URL 和 Model ID'},
+ {name:'Continue',desc:'IDE 编程助手',fields:'provider=openai-compatible，填写 apiBase 和 model'},
+ {name:'OpenCode',desc:'终端编程智能体',fields:'provider 选 OpenAI 兼容，填写 baseURL 和 model'},
+ {name:'Aider',desc:'命令行编程智能体',fields:'--openai-api-base / OPENAI_API_BASE，模型填本页所列 ID'},
+ {name:'Cursor',desc:'OpenAI Base URL 覆盖',fields:'Models → OpenAI API Key → Override Base URL，自定义模型 ID'},
+ {name:'OpenAI SDK / curl',desc:'通用 OpenAI Chat Completions 客户端',fields:'base_url + model'},
+];
+function renderAgents(){
+ const base=$('agentBase').value||'http://127.0.0.1:8791/v1';
+ const model=$('agentModel').value||'';
+ const grid=$('agentGrid');
+ if(!grid)return;
+ grid.innerHTML=AGENTS.map((a,i)=>{
+   const cfg=`BASE_URL=${base}\nMODEL=${model}\nAPI_KEY=local`;
+   return `<div class="card" style="padding:16px"><div class="rowgap" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="badge s">OpenAI</span></div><div class="sub" style="margin-top:6px">${esc(a.desc)}</div><div class="sub" style="margin-top:10px">${esc(a.fields)}</div><pre style="margin-top:10px;background:var(--panel2);color:var(--fg);border:1px solid var(--line)">${esc(cfg)}</pre><div style="margin-top:10px"><button class="sec mini" onclick="navigator.clipboard&&navigator.clipboard.writeText(&quot;${escAttr(cfg)}&quot;).then(()=>toast('已复制配置')).catch(()=>toast('复制失败，请手选复制',true))">复制配置</button></div></div>`;
+ }).join('');
+}
+$('agentModel').addEventListener('change',renderAgents);
+$('testBtn').onclick=async()=>{const model=$('testModel').value,prompt=$('testPrompt').value.trim();if(!model)return toast('请先选择模型',true);$('testOut').textContent='请求中...';$('testBtn').disabled=true;try{const t0=Date.now();const res=await fetch('/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:128})});const text=await res.text();let out=text;try{const j=JSON.parse(text);out=j.choices?.[0]?.message?.content||j.error?.message||text}catch{} $('testOut').textContent=`模型: ${model}\n耗时: ${Date.now()-t0} ms\n\n${out}`;refreshState();loadLogs()}catch(e){$('testOut').textContent='错误: '+(e.message||e)}finally{$('testBtn').disabled=false}};
+document.querySelectorAll('.main-nav-btn').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+if(localStorage.getItem('scnet-theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');document.getElementById('themeBtn').textContent='☀'}else{document.getElementById('themeBtn').textContent='☾'}
+
+const modelFamily=id=>id.startsWith('GLM')?'智谱 GLM':id.startsWith('DeepSeek')?'DeepSeek':id.startsWith('Qwen')?'通义千问':id.startsWith('Kimi')?'Kimi':id.startsWith('MiniMax')?'MiniMax':id.startsWith('Spark')?'讯飞':id.startsWith('SCNet')?'曙光自研':'SCNet 平台';
+const fmtK=v=>{if(!v)return '-';const n=Number(v);if(n>=1000000){const m=Math.round(n/100000)/10;return String(m).replace(/\.0$/,'')+'M'}return Math.round(n/1024)+'K'};
+function setModelCatalogFilter(mode){
+  MODEL_CATALOG_FILTER=mode;
+  $('modelCatalogAll').classList.toggle('active',mode==='all');
+  $('modelCatalogFree').classList.toggle('active',mode==='free');
+  $('modelCatalogAll').setAttribute('aria-pressed',mode==='all'?'true':'false');
+  $('modelCatalogFree').setAttribute('aria-pressed',mode==='free'?'true':'false');
+  renderModelCatalog(state?.models||[]);
+}
+function renderModelCatalog(models){
+  const tbody=$('modelsBody');if(!tbody)return;
+  const total=models.length;
+  const freeList=models.filter(m=>m.id==='GLM-5.3-Flash');
+  const list=MODEL_CATALOG_FILTER==='free'?freeList:models;
+  if($('availModelCount'))$('availModelCount').textContent='(共 '+total+' 个 · 开放 '+total+' 个)';
+  if($('modelCatalogState'))$('modelCatalogState').textContent='SCNet · 共 '+total+' 个模型';
+  if($('modelsError'))$('modelsError').textContent=total?'':'未拉取到模型，请检查 API Key。';
+  if(!list.length){tbody.innerHTML='<tr><td colspan="6" class="empty">暂无可用模型</td></tr>';return}
+  tbody.innerHTML=list.map(m=>{
+    const isEmbed=/embedding/i.test(m.id);
+    const ctx=fmtK(m.context_length);
+    const free=m.id==='GLM-5.3-Flash';
+    const price=free
+      ?'<span class="badge ok" style="font-weight:600">免费额度可用</span><div style="font-size:10px;color:var(--dim);margin-top:3px">优先扣减账号免费 Tokens</div>'
+      :'<span class="badge s" style="font-weight:600">按平台额度调用</span><div style="font-size:10px;color:var(--dim);margin-top:3px">由账号余额 / 免费额度抵扣</div>';
+    let caps='';
+    if(isEmbed){caps='<span class="badge" style="color:var(--dim);font-size:11px">向量</span>';}
+    else{
+      caps='<span class="badge" style="color:var(--dim);font-size:11px">文本</span>'
+        +' <span class="badge ok" style="font-size:11px">工具</span>'
+        +' <span class="badge" style="background:rgba(124,58,237,.12);color:#7c3aed;border-color:rgba(124,58,237,.3);font-size:11px;font-weight:600">流式</span>';
+    }
+    const effort=isEmbed?'<span style="color:var(--dim)">—</span>':'<span class="badge-effort">原生</span>';
+    const desc=isEmbed?'文本向量模型，不用于对话':'支持 OpenAI Chat Completions 协议';
+    return '<tr>'
+      +'<td style="text-align:left"><div><b>'+esc(m.id)+'</b></div>'
+      +'<div style="margin-top:2px;color:var(--dim)"><span class="mono" style="font-size:10px">key: '+esc(m.id)+'</span></div>'
+      +'<div style="margin-top:2px;font-size:11px;color:var(--dim);line-height:1.45">'+esc(modelFamily(m.id))+' · '+esc(desc)+'</div></td>'
+      +'<td style="text-align:center">'+price+'</td>'
+      +'<td style="text-align:center">'+caps+'</td>'
+      +'<td style="text-align:center"><b>'+ctx+'</b><div style="font-size:10px;color:var(--dim);margin-top:3px">最大输出 '+fmtK(m.max_output_tokens)+'</div></td>'
+      +'<td style="text-align:left">'+effort+'</td>'
+      +'<td style="text-align:center"><select class="model-ctx-select" disabled title="SCNet 使用账号默认上下文"><option>默认 ('+ctx+')</option></select></td>'
+      +'</tr>';
+  }).join('');
+}
+function setLogLevel(btn){LOG_LEVEL_FILTER=btn.dataset.logLevel||'';document.querySelectorAll('[data-log-level]').forEach(b=>b.classList.toggle('active',b===btn));renderLogsTerminal()}
+function setLogTag(btn){LOG_TAG_FILTER=btn.dataset.logTag||'';document.querySelectorAll('[data-log-tag]').forEach(b=>b.classList.toggle('active',b===btn));renderLogsTerminal()}
+function logLevelOf(l){return l.status>=500?'ERROR':l.status>=400?'WARN':'INFO'}
+function logTagOf(l){return 'chat'}
+function logMessageOf(l){
+  const bits=['POST /v1/chat/completions',String(l.status??'-')];
+  if(l.model)bits.push('model='+l.model);
+  if(l.key)bits.push('key='+l.key);
+  if(l.stream)bits.push('stream=true');
+  bits.push('duration='+ms(l.duration_ms));
+  if(l.total_tokens!=null)bits.push('tokens='+l.total_tokens);
+  if(l.error)bits.push('error='+l.error);
+  return bits.join(' · ');
+}
+function getFilteredLogs(){
+  const all=((window._logs&&window._logs.logs)||[]).slice().reverse();
+  const q=($('logSearchInput')&&$('logSearchInput').value||'').trim().toLowerCase();
+  return all.filter(l=>{
+    const lvl=logLevelOf(l),tag=logTagOf(l);
+    if(LOG_LEVEL_FILTER&&lvl!==LOG_LEVEL_FILTER)return false;
+    if(LOG_TAG_FILTER&&tag!==LOG_TAG_FILTER)return false;
+    if(q&&![l.model,l.key,l.status,l.error,logMessageOf(l)].join(' ').toLowerCase().includes(q))return false;
+    return true;
+  });
+}
+function renderLogsTerminal(){
+  const body=$('logTerminalBody');if(!body)return;
+  const all=((window._logs&&window._logs.logs)||[]);
+  const errs=all.filter(l=>l.status>=400).length;
+  if($('logStatsBadge'))$('logStatsBadge').innerHTML='共 '+all.length+' 条 · <span class="err">'+errs+' 错误</span>';
+  const rows=getFilteredLogs();
+  if(!rows.length){body.innerHTML='<div class="log-empty" style="color:var(--dim);padding:18px 0">暂无日志</div>';return}
+  body.innerHTML=rows.map(l=>{
+    const d=new Date(l.at);const ts=isNaN(d)?'-':d.toTimeString().slice(0,8);
+    const lvl=logLevelOf(l);
+    return '<div class="log-line"><span class="log-ts">'+esc(ts)+'</span><span class="log-lvl '+lvl+'">'+lvl+'</span><span class="log-tag">['+logTagOf(l)+']</span><span class="log-msg">'+esc(logMessageOf(l))+'</span></div>';
+  }).join('');
+  if($('logTerminalStatus'))$('logTerminalStatus').textContent='就绪 · '+new Date().toTimeString().slice(0,8);
+  if(LOG_SCROLL)body.scrollTop=body.scrollHeight;
+}
+async function loadLogs(silent){
+  try{
+    window._logs=await api('/api/logs?limit=5000');
+    renderLogsTerminal();
+    renderStats(window._logs.logs||[]);
+  }catch(e){if(!silent)toast(String(e.message||e),true)}
+}
+function toggleLogAuto(){LOG_AUTO=!LOG_AUTO;const b=$('btnToggleLogAuto');if(b){b.classList.toggle('is-on',LOG_AUTO);b.textContent=LOG_AUTO?'实时监听中':'实时监听已暂停'}}
+function toggleLogScroll(){LOG_SCROLL=!LOG_SCROLL;const b=$('btnToggleLogScroll');if(b)b.textContent='自动滚屏: '+(LOG_SCROLL?'开':'关')}
+function copyFilteredLogs(){
+  const lines=getFilteredLogs().map(l=>new Date(l.at).toLocaleString('zh-CN',{hour12:false})+' '+logLevelOf(l)+' ['+logTagOf(l)+'] '+logMessageOf(l)).join('\n');
+  if(!lines)return toast('没有可复制的日志');
+  navigator.clipboard?navigator.clipboard.writeText(lines).then(()=>toast('已复制当前日志')).catch(()=>toast('复制失败',true)):toast('当前环境不支持剪贴板',true);
+}
+function exportLogsFile(){
+  const lines=getFilteredLogs().map(l=>new Date(l.at).toLocaleString('zh-CN',{hour12:false})+' '+logLevelOf(l)+' ['+logTagOf(l)+'] '+logMessageOf(l)).join('\n');
+  const blob=new Blob([lines],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='scnet-proxy.log';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function clearLogs(){if(!confirm('确定清空全部请求日志吗？'))return;try{await api('/api/logs/clear',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});window._logs={logs:[]};renderLogsTerminal();toast('日志已清空')}catch(e){toast(String(e.message||e),true)}}
+function scrollSettingsSection(id,btn){const el=document.getElementById(id);if(!el)return;document.querySelectorAll('.page-nav-item').forEach(b=>b.classList.toggle('active',b===btn));el.scrollIntoView({behavior:'smooth',block:'start'})}
+function toggleSettingsNav(){const layout=$('settingsLayout');if(!layout)return;const collapsed=layout.classList.toggle('collapsed');const b=$('settingsNavToggle');if(b){b.textContent=collapsed?'»':'«';b.title=collapsed?'展开本页导航':'收起本页导航';b.setAttribute('aria-expanded',collapsed?'false':'true')}}
+async function shutdownGateway(){if(!confirm('确定关闭网关进程吗？关闭后需重新运行 start-scnet-proxy.bat。'))return;try{toast('正在关闭网关...');await fetch('/api/shutdown',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});}catch(e){}}
+
+function readHashPage(){const m=(location.hash||'').replace(/^#/,'').replace(/^page-/,'');if(m&&document.getElementById('page-'+m))showPage(m)}
+window.addEventListener('hashchange',readHashPage);
+readHashPage();
+refreshState();
+setInterval(()=>{if(document.visibilityState==='visible'){refreshState();if($('page-logs').classList.contains('active'))loadLogs(true)}},15000);
+setInterval(()=>{if(document.visibilityState==='visible'&&LOG_AUTO&&$('page-logs').classList.contains('active'))loadLogs(true)},3000);
+</script>
+</body>
+</html>
