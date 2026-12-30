@@ -80,4 +80,12 @@ python scnet_proxy.py --port 9000
 
 ## 许可
 
-MIT
+本项目采用三重许可，你可以任选以下之一使用、修改和分发：
+
+- GNU General Public License v3.0 or later（GPL-3.0-or-later）
+- Apache License 2.0
+- MIT License
+
+完整许可文本见 `LICENSE`、`LICENSE-GPL-3.0`、`LICENSE-APACHE-2.0`、`LICENSE-MIT`。
+
+SPDX-License-Identifier: `GPL-3.0-or-later OR Apache-2.0 OR MIT`
